@@ -204,12 +204,16 @@
   #map-pane.nav #btn-search, #map-pane.nav #btn-menu { display: none; }
   #map-pane.nav #gps-status { bottom: 58px; }
   /* Giới hạn tốc độ tiếp theo: thanh ở dưới, tên đường đẩy lên trên nó */
-  #next-limit { position: absolute; z-index: 1000; left: 54px; bottom: 16px; display: block; pointer-events: none; }
+  /* Biển tốc độ sắp tới: góc trên bên trái, ngay dưới khung hướng dẫn (top đặt trong placeNextLimit) */
+  #next-limit { position: absolute; z-index: 1000; left: 10px; top: 10px; display: block; pointer-events: none; }
   #next-limit.hidden { display: none; }
-  #map-pane.nav #next-limit { bottom: 60px; }
+  /* Nháy viền đỏ cho dễ thấy, cùng nhịp 0,8 giây với lúc quá tốc độ */
+  #next-limit { border-radius: 12px; animation: next-limit-flash 0.8s steps(1, end) infinite; }
+  @keyframes next-limit-flash {
+    0% { box-shadow: 0 0 0 6px #ff1f1f, 0 0 22px 10px rgba(255, 20, 20, 0.9); }
+    50% { box-shadow: none; }
+  }
   #map-pane.mirror #next-limit { visibility: hidden; }
-  #map-pane.next-limit #gps-status { bottom: 66px; }
-  #map-pane.nav.next-limit #gps-status { bottom: 104px; }
   #nav-bar {
     position: absolute; z-index: 1000; left: 10px; right: 52px; bottom: 16px; height: 36px; box-sizing: border-box;
     display: flex; align-items: center; padding: 0 2px 0 12px; background: #0a0a0c; color: #fff; border-radius: 10px;
@@ -1544,7 +1548,7 @@ function drawMirrorOverlay(ctx, width, height) {
   const w = ctx.measureText(name).width + 28;
   const nextBar = document.getElementById('next-limit');
   const nextShown = !nextBar.classList.contains('hidden');
-  const y = height - (navMode ? 58 : 22) - (nextShown ? (navMode ? 46 : 44) : 0) - 28;
+  const y = height - (navMode ? 58 : 22) - 28;
   ctx.beginPath();
   ctx.roundRect(width / 2 - w / 2, y, w, 28, 14);
   ctx.fillStyle = '#0a0a0c';
@@ -1552,7 +1556,21 @@ function drawMirrorOverlay(ctx, width, height) {
   ctx.fillStyle = '#2fe0e6';
   ctx.fillText(name, width / 2, y + 15);
   // Giới hạn tốc độ tiếp theo, cùng vị trí với #next-limit
-  if (nextShown) ctx.drawImage(nextBar, 54, height - (navMode ? 60 : 16) - nextBar.height / 2, nextBar.width / 2, nextBar.height / 2);
+  if (nextShown) {
+    const nx = 10, ny = parseFloat(nextBar.style.top) || 10, nw = nextBar.width / 2, nh = nextBar.height / 2;
+    if (Math.floor(Date.now() / 400) % 2 === 0) {   // nửa nhịp đầu: viền đỏ, như #next-limit
+      ctx.save();
+      ctx.shadowColor = 'rgba(255, 20, 20, 0.85)';
+      ctx.shadowBlur = 18;
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#ff1f1f';
+      ctx.beginPath();
+      ctx.roundRect(nx - 3, ny - 3, nw + 6, nh + 6, 15);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.drawImage(nextBar, nx, ny, nw, nh);
+  }
   // Thanh giờ tới, cùng vị trí với #nav-bar
   if (navMode && !document.getElementById('nav-bar').classList.contains('hidden')) {
     const barW = width - 62, barY = height - 16 - 36;
@@ -2100,10 +2118,15 @@ function fitText(ctx, text, maxW) {
   while (text.length > 1 && ctx.measureText(text + '…').width > maxW) text = text.slice(0, -1);
   return text + '…';
 }
+function placeNextLimit() {
+  const card = document.getElementById('cross-road');
+  const top = card.classList.contains('hidden') ? 10 : 10 + (parseFloat(card.style.height) || 0) + 2;
+  document.getElementById('next-limit').style.top = top + 'px';
+}
 function drawGuideCard() {
   const canvas = document.getElementById('cross-road');
   canvas.classList.toggle('hidden', !guide);
-  if (!guide) return;
+  if (!guide) { placeNextLimit(); return; }
   const c = guideColors();
   const paneW = document.getElementById('map-pane').clientWidth || 400;
   const nav = guide.nav;
@@ -2116,6 +2139,7 @@ function drawGuideCard() {
   canvas.height = (h + 6) * 2;   // chừa chỗ cho bóng
   canvas.style.width = w + 'px';
   canvas.style.height = (h + 6) + 'px';
+  placeNextLimit();
   const ctx = canvas.getContext('2d');
   ctx.scale(2, 2);
   ctx.save();
@@ -2632,7 +2656,7 @@ const NEXT_LIMIT_STEP_M = 10;
 function findNextLimit(lat, lon, heading, match) {
   if (!match || heading == null) return null;
   const current = matchSpeedLimit(lat, lon, heading) || speedLimit;
-  const path = roadAhead(match, NEXT_LIMIT_M);
+  const path = navLimitPath(lat, lon) || roadAhead(match, NEXT_LIMIT_M);
   let walked = 0, candidate = null;
   for (let i = 0; i + 1 < path.length; i++) {
     const [aLat, aLon] = path[i], [bLat, bLon] = path[i + 1];
@@ -2652,6 +2676,21 @@ function findNextLimit(lat, lon, heading, match) {
     walked += len;
   }
   return null;
+}
+
+// Phần tuyến dẫn đường phía trước xe (dài NEXT_LIMIT_M), null khi không dẫn đường hoặc đang lệch tuyến
+let navAhead = null;   // { segment, lat, lon, at } ghi lại ở mỗi lần dò vị trí trên tuyến
+function navLimitPath(lat, lon) {
+  if (!navActive || !navRoute || !navAhead || Date.now() - navAhead.at > 5000) return null;
+  if (distanceM(lat, lon, navAhead.lat, navAhead.lon) > 40) return null;
+  const { points, lengths } = navRoute;
+  const path = [[navAhead.lat, navAhead.lon]];
+  const startAt = lengths[navAhead.segment];
+  for (let i = navAhead.segment + 1; i < points.length; i++) {
+    path.push(points[i]);
+    if (lengths[i] - startAt > NEXT_LIMIT_M) break;
+  }
+  return path.length > 1 ? path : null;
 }
 
 let nextLimitKey = null;
@@ -2675,10 +2714,10 @@ function drawNextLimitBar(next) {
   nextLimitShown = next;
   const canvas = document.getElementById('next-limit');
   canvas.classList.toggle('hidden', !next);
-  document.getElementById('map-pane').classList.toggle('next-limit', !!next);
+  placeNextLimit();
   if (!next) return;
   const day = mapThemeName === 'day';
-  const w = Math.max(180, (document.getElementById('map-pane').clientWidth || 400) - 54 - 52), h = 40;
+  const w = Math.max(200, Math.min(340, (document.getElementById('map-pane').clientWidth || 400) - 140)), h = 58;
   canvas.width = w * 2;
   canvas.height = h * 2;
   canvas.style.width = w + 'px';
@@ -2694,28 +2733,28 @@ function drawNextLimitBar(next) {
   ctx.stroke();
   // Biển nhỏ
   ctx.beginPath();
-  ctx.arc(22, h / 2, 14, 0, Math.PI * 2);
+  ctx.arc(31, h / 2, 23, 0, Math.PI * 2);
   ctx.fillStyle = '#fff';
   ctx.fill();
-  ctx.lineWidth = 3.5;
+  ctx.lineWidth = 5;
   ctx.strokeStyle = '#e11d2e';
   ctx.stroke();
   ctx.fillStyle = '#222';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '800 ' + (next.limit > 99 ? 11 : 13) + 'px Arial, sans-serif';
-  ctx.fillText(next.limit, 22, h / 2 + 1);
+  ctx.font = '800 ' + (next.limit > 99 ? 18 : 22) + 'px Arial, sans-serif';
+  ctx.fillText(next.limit, 31, h / 2 + 1);
   // Khoảng cách bên phải, chữ bên trái
   const dist = Math.round(next.dist / 10) * 10 + ' m';
   ctx.textAlign = 'right';
-  ctx.font = '800 20px Arial, sans-serif';
+  ctx.font = '800 30px Arial, sans-serif';
   ctx.fillStyle = day ? '#15191e' : '#ffffff';
   ctx.fillText(dist, w - 12, h / 2 + 1);
   const distW = ctx.measureText(dist).width;
   ctx.textAlign = 'left';
-  ctx.font = '600 16px Arial, sans-serif';
+  ctx.font = '700 19px Arial, sans-serif';
   ctx.fillStyle = day ? '#3c4652' : '#c9d1db';
-  ctx.fillText(fitText(ctx, 'Tốc độ giới hạn tiếp theo', w - 44 - distW - 22), 44, h / 2 + 1);
+  ctx.fillText(fitText(ctx, 'Tốc độ tiếp theo', w - 62 - distW - 20), 62, h / 2 + 1);
 }
 
 let camWarningIcon = null;
@@ -3201,6 +3240,7 @@ function updateNav(lat, lon, heading) {
   }
   navOffFixes = 0;
   navSegment = best.segment;
+  navAhead = { segment: best.segment, lat: best.lat, lon: best.lon, at: Date.now() };
   // Chỉ vẽ phần tuyến còn lại
   setRouteLine([[best.lon, best.lat], ...points.slice(best.segment + 1).map(p => [p[1], p[0]])]);
   const next = steps.find(step => step.atM > best.along) || steps[steps.length - 1];
