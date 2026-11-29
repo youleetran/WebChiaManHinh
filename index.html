@@ -44,6 +44,7 @@
   #map-pane.mirror #nav-arrow,
   #map-pane.mirror #speed-overlay,
   #map-pane.mirror #speed-glow,
+  #map-pane.mirror #screen-flash,
   #map-pane.mirror #cam-warning,
   #map-pane.mirror #gps-status { visibility: hidden; }
   #nav-arrow { width: 52px; height: 52px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.55)); }
@@ -265,6 +266,15 @@
     animation: speed-glow 1s ease-in-out infinite;
   }
   #speed-glow.hidden { display: none; }
+  /* Phần bản đồ nháy đỏ khi quá tốc độ (khung video không nháy). Không chặn chạm. */
+  #screen-flash {
+    position: absolute; z-index: 999; inset: 0; pointer-events: none;
+    background: rgba(255, 0, 0, 0.32);
+    box-shadow: inset 0 0 0 8px #ff1f1f, inset 0 0 60px 24px rgba(255, 20, 20, 0.85);
+    animation: screen-flash 0.8s steps(1, end) infinite;
+  }
+  #screen-flash.hidden { display: none; }
+  @keyframes screen-flash { 50% { opacity: 0; } }
 
   /* Đường sắp cắt qua, góc trên bên trái */
   /* Khung hướng dẫn: vẽ trong canvas (drawGuideCard) để lớp video lúc khóa máy chỉ cần chép lại */
@@ -400,11 +410,11 @@
   .head-buttons { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: flex-end; flex: 0 1 auto; min-width: 0; }
   #music-pane .head { flex-wrap: nowrap; }
   #music-pane .head .expand-btn { padding: 8px 9px; font-size: 13px; height: 40px; min-width: 40px; }
-  /* Nửa video hẹp (màn hình xe chia đôi lệch) thì hai nút này chỉ còn biểu tượng, để cả hàng vừa một dòng */
+  /* Hai nút Danh sách / Phóng to luôn chỉ hiện biểu tượng (chữ vẫn có trong title khi rê chuột) */
+  #music-pane .head .expand-btn .label { display: none; }
+  #music-pane .head .expand-btn { font-size: 18px; padding: 0; width: 42px; }
   #music-pane { container-type: inline-size; }
   @container (max-width: 460px) {
-    #music-pane .head .expand-btn .label { display: none; }
-    #music-pane .head .expand-btn { font-size: 18px; padding: 0; width: 42px; }
     .drive-buttons { gap: 6px; }
   }
 
@@ -465,6 +475,7 @@
     <div id="map"></div>
 
     <div id="speed-glow" class="hidden"></div>
+    <div id="screen-flash" class="hidden"></div>
 
     <canvas id="cross-road" class="hidden" width="2" height="2"></canvas>
 
@@ -1439,6 +1450,10 @@ function drawMirrorArrow(ctx) {
 // Viền đỏ khi quá tốc độ, cùng nhịp với #speed-glow: sáng rõ rồi mờ đi trong 1 giây
 function drawMirrorSpeedGlow(ctx, width, height) {
   const DEPTH = 45;
+  if (Math.floor(Date.now() / 400) % 2 === 0) {   // nửa nhịp đầu: phủ đỏ cả bản đồ, như #screen-flash
+    ctx.fillStyle = 'rgba(255, 0, 0, 0.32)';
+    ctx.fillRect(0, 0, width, height);
+  }
   ctx.globalAlpha = 0.7 + 0.3 * Math.cos(Date.now() / 1000 * 2 * Math.PI);
   const sides = [
     [0, 0, 0, DEPTH, 0, 0, width, DEPTH],
@@ -3397,6 +3412,7 @@ function renderCurrentSpeed(kmh) {
     el.textContent = '--';
     box.classList.remove('over');
     glow.classList.add('hidden');
+    document.getElementById('screen-flash').classList.add('hidden');
     return;
   }
   el.textContent = Math.round(kmh);
@@ -3404,6 +3420,7 @@ function renderCurrentSpeed(kmh) {
   const over = (speedLimit != null && kmh > speedLimit + 5);
   box.classList.toggle('over', over);
   glow.classList.toggle('hidden', !over);
+  document.getElementById('screen-flash').classList.toggle('hidden', !over);
   if (over) {
     const now = Date.now();
     if (voice !== 'off' && alertOn('over')) {
@@ -4310,13 +4327,11 @@ let bgVideoSilenced = false;   // trang đã tắt tiếng video Invidious lúc 
 let bgLastSeconds = 0;
 const SHADOW_SYNC_S = 1.5;     // lệch quá chừng này giây thì kéo cho khớp
 const SHADOW_ENTER_SYNC_S = 4; // lúc tắt màn hình chỉ tua phần tiếng khi lệch quá chừng này
-// Nhắc chạm vào màn hình một lần: chưa chạm thì tắt màn hình sẽ mất tiếng
+// Dòng nhắc "Chạm vào màn hình 1 lần..." đã tắt theo yêu cầu: luôn ẩn
 function renderTouchHint() {
   const el = document.getElementById('touch-hint');
-  // Invidious giữ video chạy khi khóa máy, không cần phần tiếng riêng nên không cần nhắc
-  if (el) el.classList.toggle('hidden', shadowUnlocked || !currentVideoId || engine === 'invidious');
+  if (el) el.classList.add('hidden');
 }
-setInterval(renderTouchHint, 3000);
 // Trên màn hình cảm ứng, iPhone chỉ tính là "bạn chạm" khi nhấc tay (touchend, click), không phải lúc vừa chạm xuống
 for (const ev of ['touchend', 'click']) {
   document.addEventListener(ev, () => {

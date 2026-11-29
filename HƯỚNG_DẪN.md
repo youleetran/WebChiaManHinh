@@ -30,7 +30,7 @@ Màn hình Mazda Connect **không có trình duyệt chính thức**. Chọn 1 c
 
 ## 4. Giới hạn của phần "cảnh báo tốc độ" (quan trọng)
 - Trang web hiển thị **giới hạn tốc độ (km/h)** của con đường hiện tại, lấy từ `data/speed` (2.925.604 đoạn đường, dữ liệu bản 2023.06, có giới hạn riêng cho từng chiều). Đoạn nào không có trong đó thì mới lấy từ **OpenStreetMap** trong `data/roads`. Dữ liệu 2023 có thể đã cũ so với biển ngoài đường.
-- Khi chạy quá giới hạn **+5 km/h** → bảng tốc độ đổi màu đỏ + viền đỏ nháy quanh bản đồ + tiếng bíp.
+- Khi chạy quá giới hạn **+5 km/h** → bảng tốc độ đổi màu đỏ + cả phần bản đồ nháy đỏ (khung video không nháy) + tiếng bíp.
 - ❌ Cảnh báo camera trên trang chỉ dựa vào danh sách có sẵn trong `nguon/camera.geojson`, **không** cập nhật thời gian thực như app Waze. Camera mới hoặc camera di động sẽ không được báo.
 - Trên bản đồ có hai ô chỉ hiện số: biển tròn là giới hạn, ô bên cạnh là tốc độ hiện tại.
 - Đường không có trong `data/speed` và cũng chưa có dữ liệu `maxspeed` trên OpenStreetMap → hiện số **ước tính** theo loại đường, màu xám, có dấu `~` (ví dụ `~50`). Số ước tính **không kích hoạt cảnh báo** và có thể khác biển báo thật. Bảng tốc độ chỉ hiện `--` khi không xác định được đường đang chạy (ví dụ xe cách đường trên 35 m).
