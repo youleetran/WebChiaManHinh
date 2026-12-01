@@ -237,28 +237,28 @@
   /* Bảng tốc độ nổi trên bản đồ. Đặt bên phải vì trên CarPlay mép trái trang có thể bị thanh ứng dụng che */
   #speed-overlay {
     position: absolute; z-index: 1000; top: 10px; right: 10px;
-    display: flex; gap: 6px;
+    display: flex; gap: 8px;
   }
   .speed-card {
-    width: 52px; height: 52px; text-align: center;
+    width: 104px; height: 104px; text-align: center;
     display: flex; align-items: center; justify-content: center;
   }
-  .speed-card .value { box-sizing: border-box; width: 52px; height: 52px; border-radius: 50%; font-weight: 800; }
+  .speed-card .value { box-sizing: border-box; width: 104px; height: 104px; border-radius: 50%; font-weight: 800; }
 
   /* Biển giới hạn tốc độ: nền kem, viền đỏ dày */
   #speed-limit-box .value {
-    line-height: 42px; border: 5px solid #e11d2e;
-    background: #fff8e7; color: #3f3f46; font-size: 20px;
+    line-height: 86px; border: 9px solid #e11d2e;
+    background: #fff8e7; color: #3f3f46; font-size: 40px;
   }
-  #speed-limit-box.unknown .value { color: #999; font-size: 16px; }
-  #speed-limit-box.estimated .value { color: #777; border-color: #999; font-size: 15px; }
+  #speed-limit-box.unknown .value { color: #999; font-size: 32px; }
+  #speed-limit-box.estimated .value { color: #777; border-color: #999; font-size: 30px; }
 
   /* Tốc độ hiện tại: nền xanh đậm, viền xanh sáng */
   #current-speed-box .value {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    border: 4px solid #1e88ff; background: #12233f; color: #fff; font-size: 21px; line-height: 1;
+    border: 7px solid #1e88ff; background: #12233f; color: #fff; font-size: 42px; line-height: 1;
   }
-  #current-speed-box .value::after { content: 'km/h'; font-size: 9px; font-weight: 700; color: #fff; margin-top: 1px; }
+  #current-speed-box .value::after { content: 'km/h'; font-size: 18px; font-weight: 700; color: #fff; margin-top: 2px; }
   #current-speed-box.over .value { color: #ff4d4d; border-color: #ff2b2b; }
 
   @keyframes blink { 50% { opacity: 0.35; } }
@@ -294,7 +294,7 @@
 
   /* Cảnh báo sắp tới camera */
   #cam-warning {
-    position: absolute; z-index: 1001; top: 68px; right: 10px; white-space: nowrap;
+    position: absolute; z-index: 1001; top: 122px; right: 10px; white-space: nowrap;
     display: flex; align-items: center; gap: 8px;
     background: #f59e0b; color: #111; font-weight: 800; font-size: 18px;
     padding: 3px 12px 3px 3px; border-radius: 10px;
@@ -1498,34 +1498,34 @@ function drawMirrorOverlay(ctx, width, height) {
   // Biển giới hạn, cùng vị trí với #speed-overlay
   const limitBox = document.getElementById('speed-limit-box');
   const speedBox = document.getElementById('current-speed-box');
-  const speedX = width - 10 - 52, limitX = speedX - 58, top = 10;
+  const speedX = width - 10 - 104, limitX = speedX - 112, top = 10;
   const estimated = limitBox.classList.contains('estimated');
   const unknown = limitBox.classList.contains('unknown');
   ctx.beginPath();
-  ctx.arc(limitX + 26, top + 26, 23.5, 0, Math.PI * 2);
+  ctx.arc(limitX + 52, top + 52, 47.5, 0, Math.PI * 2);
   ctx.fillStyle = '#fff8e7';
   ctx.fill();
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 9;
   ctx.strokeStyle = estimated ? '#999' : '#e11d2e';
   ctx.stroke();
   ctx.fillStyle = estimated ? '#777' : (unknown ? '#999' : '#3f3f46');
-  ctx.font = '800 ' + (estimated ? 15 : (unknown ? 16 : 20)) + 'px Arial, sans-serif';
-  ctx.fillText(document.getElementById('speed-limit').textContent, limitX + 26, top + 27);
+  ctx.font = '800 ' + (estimated ? 30 : (unknown ? 32 : 40)) + 'px Arial, sans-serif';
+  ctx.fillText(document.getElementById('speed-limit').textContent, limitX + 52, top + 54);
   // Tốc độ
   const over = speedBox.classList.contains('over');
   ctx.beginPath();
-  ctx.arc(speedX + 26, top + 26, 24, 0, Math.PI * 2);
+  ctx.arc(speedX + 52, top + 52, 48.5, 0, Math.PI * 2);
   ctx.fillStyle = '#12233f';
   ctx.fill();
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 7;
   ctx.strokeStyle = over ? '#ff2b2b' : '#1e88ff';
   ctx.stroke();
   ctx.fillStyle = over ? '#ff4d4d' : '#fff';
-  ctx.font = '800 21px Arial, sans-serif';
-  ctx.fillText(document.getElementById('current-speed').textContent, speedX + 26, top + 22);
+  ctx.font = '800 42px Arial, sans-serif';
+  ctx.fillText(document.getElementById('current-speed').textContent, speedX + 52, top + 44);
   ctx.fillStyle = '#fff';
-  ctx.font = '700 9px Arial, sans-serif';
-  ctx.fillText('km/h', speedX + 26, top + 38);
+  ctx.font = '700 18px Arial, sans-serif';
+  ctx.fillText('km/h', speedX + 52, top + 76);
   // Khung hướng dẫn, cùng vị trí với #cross-road (đã vẽ sẵn trong canvas)
   const card = document.getElementById('cross-road');
   if (!card.classList.contains('hidden')) ctx.drawImage(card, 10, 10, card.width / 2, card.height / 2);
@@ -1534,7 +1534,7 @@ function drawMirrorOverlay(ctx, width, height) {
   if (!document.getElementById('cam-warning').classList.contains('hidden')) {
     ctx.globalAlpha = Date.now() % 600 < 300 ? 1 : 0.35;
     const text = document.getElementById('cam-warning-text').textContent;
-    const camTop = 68;
+    const camTop = 122;
     ctx.font = '800 18px Arial, sans-serif';
     const textW = ctx.measureText(text).width;
     const w = textW + 55;
@@ -2148,7 +2148,7 @@ function drawGuideCard() {
   const paneW = document.getElementById('map-pane').clientWidth || 400;
   const nav = guide.nav;
   // Rộng tới sát biển tốc độ bên phải, cả khi chưa dẫn đường, cho chữ to dễ đọc
-  const w = Math.max(200, Math.min(340, paneW - 140));
+  const w = Math.max(200, Math.min(340, paneW - 250));
   const mainH = nav ? GUIDE_NAV_H : GUIDE_FREE_H;
   const thenW = nav && guide.then ? Math.min(w, 190) : 0;
   const h = mainH + (thenW ? GUIDE_THEN_H : 0);
@@ -2734,7 +2734,7 @@ function drawNextLimitBar(next) {
   placeNextLimit();
   if (!next) return;
   const day = mapThemeName === 'day';
-  const w = Math.max(200, Math.min(340, (document.getElementById('map-pane').clientWidth || 400) - 140)), h = 58;
+  const w = Math.max(200, Math.min(340, (document.getElementById('map-pane').clientWidth || 400) - 250)), h = 58;
   canvas.width = w * 2;
   canvas.height = h * 2;
   canvas.style.width = w + 'px';
