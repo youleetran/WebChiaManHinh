@@ -1191,6 +1191,17 @@ document.addEventListener('visibilitychange', function () {
   keepScreenOn();
   if (Date.now() - gpsHeardAt > GPS_RESTART_MS) restartGPS();
 });
+// Khóa máy: mỗi 10 giây ghi vào nhật ký GPS còn về không, lớp video bản đồ còn chạy không;
+// GPS im quá lâu thì bắt lại ngay
+let lockGpsMark = 0;
+setInterval(function () {
+  if (document.visibilityState !== 'hidden') { lockGpsMark = gpsCount; return; }
+  const v = document.getElementById('map-video');
+  logPlay('khóa máy: GPS +' + (gpsCount - lockGpsMark) + ' lần, bản đồ ' + (!v ? 'không có lớp video' : v.paused ? 'lớp video DỪNG' : 'lớp video chạy'));
+  lockGpsMark = gpsCount;
+  if (v && v.paused) v.play().catch(function () {});
+  if (Date.now() - gpsHeardAt > GPS_RESTART_MS) { logPlay('khóa máy: GPS im lâu, bắt lại'); restartGPS(); }
+}, 10000);
 // iPhone thường chỉ cho giữ màn hình sau khi người dùng chạm vào trang
 document.addEventListener('pointerdown', keepScreenOn);
 
@@ -1623,8 +1634,14 @@ function startMirror() {
   const pane = document.getElementById('map-pane');
   // Video không chạy thì trở về bản đồ thường, không để đứng hình
   video.addEventListener('playing', function () { pane.classList.add('mirror'); });
-  video.addEventListener('pause', function () { pane.classList.remove('mirror'); });
-  video.addEventListener('error', function () { pane.classList.remove('mirror'); });
+  video.addEventListener('pause', function () {
+    pane.classList.remove('mirror');
+    if (document.visibilityState === 'hidden') {
+      logPlay('bản đồ: lớp video bị dừng lúc khóa máy, phát lại');
+      setTimeout(function () { if (video.paused) video.play().catch(function (e) { logPlay('bản đồ: không phát lại được lớp video (' + e.name + ')'); }); }, 200);
+    }
+  });
+  video.addEventListener('error', function () { pane.classList.remove('mirror'); logPlay('bản đồ: lớp video lỗi'); });
   document.getElementById('map').insertAdjacentElement('afterend', video);
   mirrorVideo = video;
   video.srcObject = stream;
@@ -4261,7 +4278,7 @@ function keepAlive(on) {
       keepAliveEl.addEventListener('pause', () => {
         logPlay('im lặng: bị dừng');
         // Màn hình tắt mà không còn tiếng gì thì iPhone đóng băng trang: chạy lại ngay
-        if (pageHidden() && !userPausedVideo && !bgAudible() && !(engine === 'invidious' && !videoEl.paused))
+        if (pageHidden() && !bgAudible() && !(engine === 'invidious' && !videoEl.paused))
           keepAliveEl.play().catch(err => logPlay('im lặng: không chạy lại được (' + err.name + ')'));
       });
     }
@@ -4852,14 +4869,17 @@ function mediaDuration() {
   return 0;
 }
 setInterval(() => {
-  if (!currentVideoId) return;
+  if (!currentVideoId) {
+    if (pageHidden()) keepAlive(true);   // chưa mở bài nào mà khóa máy: vẫn giữ trang chạy cho bản đồ
+    return;
+  }
   syncMediaSession();
   // Đoạn im lặng bị iPhone dừng thì chạy lại; trừ lúc tiếng nền đang phát (nó đã giữ trang rồi)
   if (engine === 'invidious') {
     const videoOn = !videoEl.paused && !videoEl.ended;
     if (videoOn && keepAliveEl && !keepAliveEl.paused) keepAliveEl.pause();
-    else if (!videoOn && !userPausedVideo) keepAlive(true);   // đang chuyển bài: giữ trang khỏi bị đóng băng
-  } else if (!userPausedVideo && !bgAudible()) keepAlive(true);
+    else if (!videoOn && (!userPausedVideo || pageHidden())) keepAlive(true);   // chuyển bài, hoặc nhạc dừng lúc khóa máy: giữ trang (và bản đồ) khỏi bị đóng băng
+  } else if ((!userPausedVideo || pageHidden()) && !bgAudible()) keepAlive(true);
   else if (bgAudible() && keepAliveEl && !keepAliveEl.paused) keepAliveEl.pause();
 }, MEDIA_SYNC_MS);
 let lastRemotePauseAt = 0;
