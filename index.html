@@ -1199,7 +1199,6 @@ setInterval(function () {
   const v = document.getElementById('map-video');
   logPlay('khóa máy: GPS +' + (gpsCount - lockGpsMark) + ' lần, bản đồ ' + (!v ? 'không có lớp video' : v.paused ? 'lớp video DỪNG' : 'lớp video chạy'));
   lockGpsMark = gpsCount;
-  if (v && v.paused) v.play().catch(function () {});
   if (Date.now() - gpsHeardAt > GPS_RESTART_MS) { logPlay('khóa máy: GPS im lâu, bắt lại'); restartGPS(); }
 }, 10000);
 // iPhone thường chỉ cho giữ màn hình sau khi người dùng chạm vào trang
@@ -1636,10 +1635,8 @@ function startMirror() {
   video.addEventListener('playing', function () { pane.classList.add('mirror'); });
   video.addEventListener('pause', function () {
     pane.classList.remove('mirror');
-    if (document.visibilityState === 'hidden') {
-      logPlay('bản đồ: lớp video bị dừng lúc khóa máy, phát lại');
-      setTimeout(function () { if (video.paused) video.play().catch(function (e) { logPlay('bản đồ: không phát lại được lớp video (' + e.name + ')'); }); }, 200);
-    }
+    // Chỉ ghi lại, không tự phát lại lúc khóa máy: trên iPhone phát một video là các thẻ tiếng khác bị dừng (mất nhạc)
+    if (document.visibilityState === 'hidden') logPlay('bản đồ: lớp video bị dừng lúc khóa máy');
   });
   video.addEventListener('error', function () { pane.classList.remove('mirror'); logPlay('bản đồ: lớp video lỗi'); });
   document.getElementById('map').insertAdjacentElement('afterend', video);
@@ -3474,7 +3471,8 @@ function renderCurrentSpeed(kmh) {
   }
   el.textContent = Math.round(kmh);
 
-  const over = (speedLimit != null && kmh > speedLimit + 5);
+  // Số hiện trên màn hình vượt giới hạn từ 1 km/h là báo (50 thì 51 báo)
+  const over = (speedLimit != null && Math.round(kmh) > speedLimit);
   box.classList.toggle('over', over);
   glow.classList.toggle('hidden', !over);
   document.getElementById('screen-flash').classList.toggle('hidden', !over);
